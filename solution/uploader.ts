@@ -41,11 +41,17 @@ export function createUploader({ transport, schedule, concurrency = 2 }: Options
 
   function update(id: string, patch: Partial<Item>) {
     items.set(id, { ...items.get(id)!, ...patch });
+    snapshot = null;
   }
 
   function emit() {
-    snapshot = null;
-    for (const listener of [...listeners]) listener();
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch (error) {
+        console.error(error); // one bad listener must not stop the queue or the others
+      }
+    }
   }
 
   function uploading() {
@@ -135,6 +141,7 @@ export function createUploader({ transport, schedule, concurrency = 2 }: Options
       const ids = files.map(({ name, size }) => {
         const id = `f${++n}`;
         items.set(id, { id, name, size, status: 'queued', sent: 0, attempts: 0 });
+        snapshot = null;
         queue.push(id);
         return id;
       });
